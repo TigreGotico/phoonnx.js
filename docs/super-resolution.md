@@ -39,7 +39,7 @@ console.log("unknown engine:", unknown.sampleRate, "Hz");
 
 ```text
 lavasr 52 MB AudioSRonnx/lavasr
-novasr 0.05 MB AudioSRonnx/novasr
+novasr 0.23 MB AudioSRonnx/novasr
 hifiganbwe 4 MB AudioSRonnx/hifiganbwe
 apbwe 120 MB AudioSRonnx/apbwe
 native: 22050 Hz
@@ -64,7 +64,7 @@ The neural part of each engine is one or two ONNX graphs. The signal processing 
 
 | `superResolutionModel` | Input rate | Download | Model |
 |---|---|---|---|
-| `novasr` (default) | 16 kHz | about 0.05 MB | A small conv1d generator, one pass in the time domain |
+| `novasr` (default) | 16 kHz | about 0.23 MB | A small conv1d generator, one pass in the time domain |
 | `hifiganbwe` | any | about 4 MB | WaveNet bandwidth extension |
 | `lavasr` | 8 to 48 kHz | about 52 MB | Two graphs (Vocos) and a spectral merge with the original band |
 | `apbwe` | any | about 120 MB | Dual-ConvNeXt amplitude and phase bandwidth extension |
