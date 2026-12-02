@@ -13,7 +13,7 @@
  * reference.
  *
  * In-browser suitability of the engines differs a lot by model size:
- *   - novasr     (~0.05 MB) : default; lightest, recommended for the browser. 16 kHz in.
+ *   - novasr     (~0.23 MB) : default; lightest, recommended for the browser. 16 kHz in.
  *   - hifiganbwe (~4 MB)    : light, any input rate.
  *   - lavasr     (~52 MB)   : two graphs + full spectral pipeline.
  *   - apbwe      (~120 MB)  : highest accuracy but heavy — impractical for most
@@ -76,7 +76,7 @@ const ENGINES: Record<SuperResolutionEngine, EngineMeta> = {
     repo: "AudioSRonnx/novasr",
     revision: "5d92bf1488aae6d92356ef5951c7ef9bf9f9801b",
     files: ["novasr.onnx"],
-    approxMB: 0.05,
+    approxMB: 0.23,
     description: "NovaSR: tiny conv1d generator, 16 kHz -> 48 kHz. Lightest; browser-friendly.",
   },
   hifiganbwe: {

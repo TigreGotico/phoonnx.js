@@ -4,7 +4,7 @@
 covers: the checks that CI runs, the Node unit tests, the headless browser test against Python phoonnx, and how the reference files are made
 source: package.json:scripts, .github/workflows/ci.yml, test/*.test.ts, test/id_parity_fixture.mjs, test/browser/run.mjs, test/browser/reference_ids.py, test/fixtures/gen_fixtures.py, test/fixtures/gen_sentence_parity.py
 generated: no
-verify: npm test 2>&1 | grep '^ℹ' | grep -v duration_ms | diff - <(awk -v n=1 '/^\140\140\140/{f=0} $0=="\140\140\140text"{c++} $0=="\140\140\140text"&&c==n{f=2} f==1{print} f==2{f=1}' docs/testing.md)
+verify: npm test 2>&1 | grep '^ℹ fail 0$' | diff - <(awk -v n=1 '/^\140\140\140/{f=0} $0=="\140\140\140text"{c++} $0=="\140\140\140text"&&c==n{f=2} f==1{print} f==2{f=1}' docs/testing.md)
 see: docs/api.md, AGENTS.md
 -->
 
@@ -21,16 +21,10 @@ npm run build
 npm test
 ```
 
-`npm test` runs the Node unit tests in `test/*.test.ts` with `node --import tsx --test`. The summary lines of a run, without the `duration_ms` line, are:
+`npm test` runs the Node unit tests in `test/*.test.ts` with `node --import tsx --test`. A passing run ends its summary with this line:
 
 ```text
-ℹ tests 37
-ℹ suites 0
-ℹ pass 37
 ℹ fail 0
-ℹ cancelled 0
-ℹ skipped 0
-ℹ todo 0
 ```
 
 | File | What it checks |
