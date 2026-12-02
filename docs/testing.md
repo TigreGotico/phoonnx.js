@@ -21,7 +21,7 @@ npm run build
 npm test
 ```
 
-`npm test` runs the Node unit tests in `test/*.test.ts` with `node --import tsx --test`. A passing run ends its summary with this line:
+`npm test` runs the Node unit tests in `test/*.test.ts` with `node --import tsx --test`. A passing run prints this line in its summary:
 
 ```text
 ℹ fail 0
