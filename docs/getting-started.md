@@ -84,7 +84,7 @@ This page takes you from an empty folder to a web page that speaks a sentence. Y
    playing
    ```
 
-   The first load downloads the voice model, about 63 MB, from Hugging Face. The browser keeps it in Cache Storage, and a reload does not download it again. The `downloading` progress lines are left out above. The `No available adapters.` warning comes from onnxruntime-web in a browser with no WebGPU, and the library then uses WASM.
+   The first load downloads the voice model from Hugging Face. The browser keeps it in Cache Storage, and a reload does not download it again. The `downloading` progress lines are left out above. The `No available adapters.` warning comes from onnxruntime-web in a browser with no WebGPU, and the library then uses WASM.
 
 ## Next steps
 
@@ -93,4 +93,4 @@ This page takes you from an empty folder to a web page that speaks a sentence. Y
 - [API reference](api.md) lists every option.
 
 ---
-[Index](index.md) · [← Documentation index](index.md) · [Using a voice in the browser →](browser.md)
+[Home](index.md) · [Using a voice in the browser →](browser.md)

@@ -72,7 +72,7 @@ provider: wasm text: Adieu! Aquesta votz parla dins ton navegador.
 wav type: audio/wav
 ```
 
-`onProgress` also reports each step of the download, as `downloading 12.3 MB` labels. The output above leaves those lines out. The browser keeps the model in Cache Storage, so the next load of the voice does not download it again.
+`onProgress` also reports each step of the download, as `downloading <n> MB` labels. The output above leaves those lines out. The browser keeps the model in Cache Storage, so the next load of the voice does not download it again.
 
 ## An espeak voice
 
@@ -200,4 +200,4 @@ The URLs in the output carry the address of the server. The value must end with 
 `numThreads` sets the number of WASM threads. The default of 1 needs no special headers. More threads need a cross-origin isolated page, with the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers.
 
 ---
-[Index](index.md) · [← Getting started](getting-started.md) · [Using a voice in Node →](node.md)
+[← Getting started](getting-started.md) · [Home](index.md) · [Using a voice in Node →](node.md)

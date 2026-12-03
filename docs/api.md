@@ -218,4 +218,4 @@ for (const { phoneme, numSamples } of result.alignments ?? []) {
 A model with one output gives `alignments: null`. The model of `phoonnx_pt-PT_miro_unicode` has one output, `output`, so it gives `null`. Use alignments for lip sync, word highlights or subtitles.
 
 ---
-[Index](index.md) · [← Using a voice in Node](node.md) · [Audio super-resolution →](super-resolution.md)
+[← Using a voice in Node](node.md) · [Home](index.md) · [Audio super-resolution →](super-resolution.md)
