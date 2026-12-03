@@ -19,13 +19,13 @@ This page takes you from an empty folder to a web page that speaks a sentence. Y
    npm init -y
    ```
 
-2. Install phoonnx.js from GitHub, together with onnxruntime-web:
+2. Download `phoonnx-<version>.tgz` from the [releases page](https://github.com/TigreGotico/phoonnx.js/releases) into a `vendor` folder, and install it together with onnxruntime-web:
 
    ```bash
-   npm install --allow-git=root github:TigreGotico/phoonnx.js onnxruntime-web
+   npm install ./vendor/phoonnx-<version>.tgz onnxruntime-web
    ```
 
-   phoonnx.js is not on the npm registry. npm 12 refuses a git dependency unless `--allow-git` permits it. npm builds the `dist/` folder of the package during the install.
+   phoonnx.js is not on the npm registry. npm records the tarball as a `file:` dependency.
 
 3. Save this page as `index.html`:
 
