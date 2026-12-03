@@ -85,4 +85,4 @@ The sample counts, the RMS values and the `ready` times change from run to run. 
 `python test/browser/reference_ids.py test/browser/cases.json test/browser/reference.json` writes the reference file. Run it in a Python environment with phoonnx, scriptconv and the phonemizer packages of the cases.
 
 ---
-[Index](index.md) · [← The demo site](demo.md)
+[← The demo site](demo.md) · [Home](index.md)

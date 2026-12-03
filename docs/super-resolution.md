@@ -101,4 +101,4 @@ Python phoonnx has the same option in its `SynthesisConfig`:
 The Python field `super_resolution_model` defaults to `None`, and Python phoonnx then loads `"novasr"`.
 
 ---
-[Index](index.md) · [← API reference](api.md) · [The demo site →](demo.md)
+[← API reference](api.md) · [Home](index.md) · [The demo site →](demo.md)

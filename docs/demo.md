@@ -67,4 +67,4 @@ status: done — wasm
 `.github/workflows/pages.yml` builds the demo on each push to `dev` and deploys `demo/dist/` to GitHub Pages. `demo/vite.config.js` sets the base path to `/phoonnx.js/`. The site is at [tigregotico.github.io/phoonnx.js](https://tigregotico.github.io/phoonnx.js/).
 
 ---
-[Index](index.md) · [← Audio super-resolution](super-resolution.md) · [Testing →](testing.md)
+[← Audio super-resolution](super-resolution.md) · [Home](index.md) · [Testing →](testing.md)

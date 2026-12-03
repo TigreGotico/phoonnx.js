@@ -15,7 +15,7 @@ This page shows how to run phoonnx.js voices in a Node script. The library code 
 
 onnxruntime-web has no WebGPU in Node, so `loadVoice` uses WASM. The examples set `webgpu: false` to skip the WebGPU attempt. Without it, the result is the same.
 
-Node has no Cache Storage. Each `loadVoice` call downloads the model again, about 63 MB for a built-in voice. Keep the `LoadedVoice` object for the life of the process.
+Node has no Cache Storage. Each `loadVoice` call downloads the model again. Keep the `LoadedVoice` object for the life of the process.
 
 The examples run as ES modules. Set `"type": "module"` in `package.json`, or name the files `.mjs`.
 
@@ -69,20 +69,16 @@ import espeakFactory from "espeak-ng";
 import { loadVoice, synthesize, encodeWav } from "phoonnx";
 import { makeEspeakTokenizer } from "phoonnx/espeak";
 import { getVoice } from "phoonnx/voices";
-
 const wasmPaths = new URL("./node_modules/onnxruntime-web/dist/", import.meta.url).href;
 const espeakWasm = fileURLToPath(new URL("./node_modules/espeak-ng/dist/espeak-ng.wasm", import.meta.url));
 const tokenize = makeEspeakTokenizer(espeakFactory, espeakWasm);
-
 const entry = getVoice("pipertts_en-GB_miro");
 const voice = await loadVoice(entry, { wasmPaths, webgpu: false });
-
 const text = "Hello! This voice runs in Node. It reads three sentences.";
 const options = { keepPunctuation: voice.keepPunctuation };
 const ids = await tokenize(text, voice.idMap, entry.espeakVoice, options);
 console.log("espeak voice:", entry.espeakVoice, "keepPunctuation:", voice.keepPunctuation);
 console.log("sentences:", ids.length, "first ids:", ids[0].slice(0, 8).join(" "));
-
 const result = await synthesize(voice, text, {
   tokenize: (t, idMap) => tokenize(t, idMap, entry.espeakVoice, options),
 });
@@ -137,4 +133,4 @@ mms.wav: audio/wav 16000 Hz
 Pyodide prints one `Loading` line and one `Loaded` line. On the first run, it also prints two lines for each package that it downloads from the jsDelivr CDN, and it keeps a copy in `node_modules/pyodide/`. Python phoonnx logs a WARNING line, with a time stamp, because the front end does not load onnxruntime. The output above leaves out the download lines and the WARNING line.
 
 ---
-[Index](index.md) · [← Using a voice in the browser](browser.md) · [API reference →](api.md)
+[← Using a voice in the browser](browser.md) · [Home](index.md) · [API reference →](api.md)
