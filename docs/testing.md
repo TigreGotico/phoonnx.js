@@ -73,14 +73,14 @@ npm run test:browser -- test/browser/cases.json test/browser/reference.json test
 The output is:
 
 ```text
-graphemes	facebook/mms-tts-eng-English	PASS	idsEqual=true versionsMatch=true lazyInstall=true samples=<n> peak=1.000 rms=<x> ready=<s>s
-graphemes	facebook/mms-tts-por-Portuguese	PASS	idsEqual=true versionsMatch=true lazyInstall=true samples=<n> peak=1.000 rms=<x> ready=<s>s
-graphemes	coqui/bg-cv-vits	PASS	idsEqual=true versionsMatch=true lazyInstall=true samples=<n> peak=1.000 rms=<x> ready=<s>s
+graphemes	facebook/mms-tts-eng-English	PASS	idsEqual=true versionsMatch=true lazyInstall=true samples=84480 peak=1.000 rms=0.1348 ready=21.4s
+graphemes	facebook/mms-tts-por-Portuguese	PASS	idsEqual=true versionsMatch=true lazyInstall=true samples=55296 peak=1.000 rms=0.1636 ready=17.1s
+graphemes	coqui/bg-cv-vits	PASS	idsEqual=true versionsMatch=true lazyInstall=true samples=23296 peak=1.000 rms=0.1957 ready=17.0s
 reject	PASS	OpenVoiceOS/phoonnx_oc_miro_unicode outcome=rejected requests=0 Error: phoneme type "unicode" has no browser front end in phoonnx.js
 ALL PASSED
 ```
 
-The sample count, the RMS value and the `ready` time depend on the voice and on the run; the output above shows them as placeholders. `idsEqual=true` says that the token ids match the reference. `versionsMatch=true` says that the front end installed the package versions that the reference records.
+The sample counts, the RMS values and the `ready` times change from run to run. `idsEqual=true` says that the token ids match the reference. `versionsMatch=true` says that the front end installed the package versions that the reference records.
 
 `python test/browser/reference_ids.py test/browser/cases.json test/browser/reference.json` writes the reference file. Run it in a Python environment with phoonnx, scriptconv and the phonemizer packages of the cases.
 
