@@ -3,6 +3,12 @@ name: Release
 on:
   push:
     branches: [dev]
+    paths:
+      - 'src/**'
+      - package.json
+      - tsup.config.ts
+      - tsconfig.json
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
