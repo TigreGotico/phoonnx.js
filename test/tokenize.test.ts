@@ -50,5 +50,8 @@ test("the lowercase and NFD fallbacks keep their own results", () => {
   assert.deepEqual(symbolsToIds(["Ã"], { ...tilde, "ã": 20 }), [1, 0, 20, 0, 2]);
   assert.deepEqual(symbolsToIds(["ã"], tilde), [1, 0, 10, 0, 11, 0, 2]);
   assert.deepEqual(symbolsToIds(["Ó"], tilde), [1, 0, 2]);
+});
+
+test("a dotted capital I reads as i and the dot above", () => {
   assert.deepEqual(symbolsToIds(["İ"], tilde), [1, 0, 14, 0, 15, 0, 2]);
 });
