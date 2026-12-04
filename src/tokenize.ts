@@ -31,7 +31,8 @@ export function singleId(idMap: IdMap, symbol: string, fallback: number): number
 /**
  * Symbols to token ids, as phoonnx's TTSTokenizer reads them: a symbol
  * that is not in the map falls back to its canonical decomposition when every
- * part is in the map, then to its lowercase form, and is dropped otherwise.
+ * part is in the map, then to its lowercase form or the decomposition of that
+ * form, and is dropped otherwise.
  * Multi-character map keys fold adjacent symbols, longest key first. A blank
  * id goes between the ids, and BOS and EOS wrap them.
  */
@@ -66,6 +67,12 @@ export function symbolsToIds(symbols: string[], idMap: IdMap): number[] {
     if (id === undefined && Array.from(symbol).length === 1) {
       const lowered = symbol.toLowerCase();
       if (lowered !== symbol && lowered in idMap) id = idMap[lowered];
+      else if (lowered !== symbol) {
+        const parts = Array.from(lowered.normalize("NFD"));
+        if (parts.length > 1 && parts.every((part) => part in idMap)) {
+          id = parts.flatMap((part) => idMap[part]);
+        }
+      }
     }
     if (id === undefined) continue;
     if (Array.isArray(id)) ids.push(...id);

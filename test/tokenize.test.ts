@@ -36,3 +36,19 @@ test("a voice Piper trained drops a part its map does not hold", () => {
   const config = { piper_version: "1.0.0", phoneme_type: "espeak", phoneme_id_map: map };
   assert.deepEqual(symbolsToIds(["ç"], voiceIdMap(config)), [1, 0, 16, 0, 2]);
 });
+
+// The expected ids follow Python phoonnx's TTSTokenizer: a symbol not in the map
+// tries its NFD parts, then its lowercase form, then the NFD parts of that form.
+const tilde = { "_": 0, "^": 1, "$": 2, "a": 10, "̃": 11, "b": 12, "o": 13, "i": 14, "̇": 15 };
+
+test("an uppercase precomposed symbol reads as the parts of its lowercase form", () => {
+  assert.deepEqual(symbolsToIds(["B", "Ã", "O"], tilde), [1, 0, 12, 0, 10, 0, 11, 0, 13, 0, 2]);
+});
+
+test("the lowercase and NFD fallbacks keep their own results", () => {
+  assert.deepEqual(symbolsToIds(["ã"], { ...tilde, "ã": 20 }), [1, 0, 20, 0, 2]);
+  assert.deepEqual(symbolsToIds(["Ã"], { ...tilde, "ã": 20 }), [1, 0, 20, 0, 2]);
+  assert.deepEqual(symbolsToIds(["ã"], tilde), [1, 0, 10, 0, 11, 0, 2]);
+  assert.deepEqual(symbolsToIds(["Ó"], tilde), [1, 0, 2]);
+  assert.deepEqual(symbolsToIds(["İ"], tilde), [1, 0, 14, 0, 15, 0, 2]);
+});
