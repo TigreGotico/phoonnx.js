@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 26
 
       - name: Install deps
         run: npm install
@@ -42,11 +42,18 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           tag="v${version}-${GITHUB_SHA::7}"
+          asset="phoonnx-${version}.tgz"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "phoonnx-${version}.tgz" --clobber
+            # Consumers pin the asset by integrity hash: never replace it.
+            assets=$(gh release view "$tag" --json assets -q '.assets[].name')
+            if grep -qxF "$asset" <<< "$assets"; then
+              echo "Release $tag already has $asset; nothing to upload."
+              exit 0
+            fi
+            gh release upload "$tag" "$asset"
             exit 0
           fi
-          gh release create "$tag" "phoonnx-${version}.tgz" \
+          gh release create "$tag" "$asset" \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "$tag" \
