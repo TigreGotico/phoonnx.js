@@ -33,6 +33,7 @@ npm test
 | `test/frontend.test.ts` | The sentence split follows Python quebra_frases, the clause split follows Python scriptconv, and long inputs split in linear time |
 | `test/dsp.test.ts` | The super-resolution DSP matches the Python values in `test/fixtures/dsp_fixtures.json` |
 | `test/superres.test.ts` | The engine registry, the default engine and the warning for an unknown engine |
+| `test/pack.test.ts` | The package tarball holds the files that `exports` names for `phoonnx`, `phoonnx/voices` and `phoonnx/espeak`, with their type files. Run `npm run build` first |
 | `test/synthesize.test.ts` | Super-resolution inside `synthesize`, with stub ONNX sessions |
 
 Python phoonnx owns the token-id fixture: `tests/fixtures/id_parity.json` in TigreGotico/phoonnx. `test/id_parity_fixture.mjs` downloads it at the commit in `PHOONNX_COMMIT`. To use a local copy, set `PHOONNX_ID_FIXTURE` to its path.

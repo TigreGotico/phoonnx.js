@@ -22,13 +22,16 @@ The same `.onnx` file of an espeak voice runs in phoonnx.js, in Python phoonnx, 
 
 ## Install
 
-phoonnx.js is not on the npm registry. Install it from GitHub, together with its peer dependency `onnxruntime-web`:
+phoonnx.js is not on the npm registry. Each build of the `dev` branch is a prerelease on the [GitHub releases page](https://github.com/TigreGotico/phoonnx.js/releases). The release holds the package as a tarball named `phoonnx-<version>.tgz`.
+
+1. Download the tarball into the `vendor` folder of your project.
+2. Add it as a `file:` dependency, together with the peer dependency `onnxruntime-web`:
 
 ```bash
-npm install --allow-git=root github:TigreGotico/phoonnx.js onnxruntime-web
+npm install ./vendor/phoonnx-<version>.tgz onnxruntime-web
 ```
 
-npm 12 refuses a git dependency unless `--allow-git` permits it. The install builds the `dist/` folder from the `dev` branch.
+`package.json` then holds `"phoonnx": "file:vendor/phoonnx-<version>.tgz"`. The package has three entry points: `phoonnx`, `phoonnx/voices` and `phoonnx/espeak`.
 
 ## First example
 
