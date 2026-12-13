@@ -35,7 +35,8 @@ npm test
 | `test/superres.test.ts` | The engine registry, the default engine and the warning for an unknown engine |
 | `test/pack.test.ts` | The package tarball holds the files that `exports` names for `phoonnx`, `phoonnx/voices` and `phoonnx/espeak`, with their type files. Run `npm run build` first |
 | `test/language.test.ts` | The `language` option reaches the tokenizer, and the language id reaches the `langid` input, with stub sessions |
-| `test/requirements.test.ts` | The micropip requirement strings: the phoonnx floor, and an exact pin that replaces it |
+| `test/requirements.test.ts` | The micropip requirement strings, an exact pin, and the packages that a voice config names. No list holds phoonnx |
+| `test/textfront.test.ts` | The language id, the phonemizer of each language, IPA input, the chunk cuts, and the ids with their blanks. The expected ids come from the holdout of TigreGotico/IberianVITS_dii_o2i and from Python phoonnx |
 | `test/synthesize.test.ts` | Super-resolution inside `synthesize`, with stub ONNX sessions |
 
 Python phoonnx owns the token-id fixture: `tests/fixtures/id_parity.json` in TigreGotico/phoonnx. `test/id_parity_fixture.mjs` downloads it at the commit in `PHOONNX_COMMIT`. To use a local copy, set `PHOONNX_ID_FIXTURE` to its path.
@@ -44,7 +45,7 @@ Python phoonnx owns the token-id fixture: `tests/fixtures/id_parity.json` in Tig
 
 `python test/fixtures/gen_sentence_parity.py` writes `test/fixtures/sentence_parity.json` from the `quebra-frases` Python package. The file names the quebra-frases version. Its rows hold each text that the sentence tests of quebra_frases use, and texts for each rule of the split. The docstring of the script gives the venv commands.
 
-`python test/fixtures/check_holdout_ids.py config.json holdout.json` runs `src/python/frontend.py` under CPython against the `holdout.json` of a multi-language voice, such as TigreGotico/IberianVITS_dii_o2i. For each row it compares the ids and the language id of `text_to_ids` with `ids` and `lid` of the row, and it prints the count of rows that match. The docstring of the script gives the venv commands. The ids depend on the phonemizer versions: a voice config lists the versions that trained it, and the script needs those versions for an exact match.
+`python test/fixtures/check_holdout_ids.py config.json holdout.json` runs the text front end against the `holdout.json` of a multi-language voice, such as TigreGotico/IberianVITS_dii_o2i. A Node process runs the TypeScript of `src/textfront.ts`, and the script answers each phonemizer call with `phonemize` of `src/python/frontend.py`. For each row it compares the ids and the language id with `ids` and `lid` of the row, and it prints the count of matching rows for each language. Its Python environment has no phoonnx. The docstring of the script gives the venv commands. The ids depend on the phonemizer versions: a voice config lists the versions that trained it, and the script needs those versions for an exact match.
 
 ## The browser test
 
@@ -55,7 +56,7 @@ Without names, the command runs every case without `probePackages`, and the stag
 | Stage | What it checks |
 |---|---|
 | `reject` | `loadIndexVoice` rejects an unsupported phoneme type before any download |
-| `leak` | Repeated loads keep one copy of each voice file |
+| `leak` | Repeated loads keep one copy of the Vosk dictionary, the one voice file in the Pyodide file system |
 | `offline` | A failed package install reaches the caller, with no unhandled rejection |
 | `builtin` | Built-in voices load through `loadVoice` and reach a peak of 1 |
 | `raw` | With `normalizeAudio: false`, neither `loadVoice` nor `loadIndexVoice` scales the audio |
@@ -87,7 +88,7 @@ ALL PASSED
 
 The sample counts, the RMS values and the `ready` times change from run to run. `idsEqual=true` says that the token ids match the reference. `versionsMatch=true` says that the front end installed the package versions that the reference records.
 
-`python test/browser/reference_ids.py test/browser/cases.json test/browser/reference.json` writes the reference file. Run it in a Python environment with phoonnx, scriptconv and the phonemizer packages of the cases.
+`python test/browser/reference_ids.py test/browser/cases.json test/browser/reference.json` writes the reference file. Run it in a Python environment with phoonnx, scriptconv and the phonemizer packages of the cases. Python phoonnx makes the reference only. The browser does not load it.
 
 ---
 [← The demo site](demo.md) · [Home](index.md)

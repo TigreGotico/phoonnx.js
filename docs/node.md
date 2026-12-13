@@ -97,7 +97,7 @@ The text has three sentence ends, and the tokenizer gives three sentences. A spa
 
 ## A voice from the Python voice index
 
-`phoonnx/pyodide` runs the Python phoonnx front end in Pyodide. In Node, install the Pyodide package at the version that `PYODIDE_VERSION` names, and pass its folder as a file path in `indexURL`:
+`phoonnx/pyodide` runs the Python text front end in Pyodide: scriptconv and the phonemizer packages of the voice. In Node, install the Pyodide package at the version that `PYODIDE_VERSION` names, and pass its folder as a file path in `indexURL`:
 
 ```bash
 npm install pyodide@314.0.8
@@ -130,7 +130,7 @@ Loaded micropip, numpy, python-dateutil, pytz, regex, six
 mms.wav: audio/wav 16000 Hz
 ```
 
-Pyodide prints one `Loading` line and one `Loaded` line. On the first run, it also prints two lines for each package that it downloads from the jsDelivr CDN, and it keeps a copy in `node_modules/pyodide/`. Python phoonnx logs a WARNING line, with a time stamp, because the front end does not load onnxruntime. The output above leaves out the download lines and the WARNING line.
+Pyodide prints one `Loading` line and one `Loaded` line. On the first run, it also prints two lines for each package that it downloads from the jsDelivr CDN, and it keeps a copy in `node_modules/pyodide/`. The output above leaves out the download lines.
 
 ---
 [← Using a voice in the browser](browser.md) · [Home](index.md) · [API reference →](api.md)

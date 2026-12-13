@@ -151,7 +151,7 @@ export function sentenceTokenize(text: string): string[] {
 }
 
 /** `BasePhonemizer._between_letters`: the character at `index` stands between two letters. */
-function betweenLetters(chars: string[], index: number): boolean {
+export function betweenLetters(chars: string[], index: number): boolean {
   if (!(index > 0 && index < chars.length - 1) || !isAlpha(chars[index + 1])) return false;
   let letter = index - 1;
   while (letter > 0 && /^\p{M}$/u.test(chars[letter])) letter--;

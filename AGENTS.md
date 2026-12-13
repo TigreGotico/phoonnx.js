@@ -10,7 +10,9 @@ phoonnx.js is a TypeScript library that runs phoonnx and Piper VITS voices with 
 | `src/voice.ts` | `loadVoice`, `createSession`, `synthesize`, `synthesizeWav` |
 | `src/tokenize.ts`, `src/frontend.ts` | The unicode tokenizer, and the paragraph, sentence and clause split of Python phoonnx |
 | `src/espeak.ts` | The `phoonnx/espeak` entry point |
-| `src/pyodide.ts`, `src/python/frontend.py` | The `phoonnx/pyodide` entry point and the Python front end that runs in Pyodide |
+| `src/pyodide.ts`, `src/python/frontend.py` | The `phoonnx/pyodide` entry point, and the Python module that reads text into phoneme symbols with scriptconv in Pyodide |
+| `src/textfront.ts`, `src/language.ts`, `src/spellings.ts` | The text front end in JavaScript: the language id, the phonemizer of each language, IPA input, the phonetic spellings and the ids |
+| `src/requirements.ts` | The packages that Pyodide installs, and their micropip requirements |
 | `src/voices.ts`, `src/voices-data.json` | The `phoonnx/voices` entry point and the built-in voices |
 | `src/superres.ts`, `src/dsp.ts` | Super-resolution engines and their signal processing |
 | `src/audio.ts`, `src/cache.ts`, `src/types.ts` | WAV encoding and alignments, the Cache Storage fetch, the shared types |
@@ -46,6 +48,7 @@ npm run test:browser
 4. Super-resolution is off by default, and its default engine is `novasr`, as in Python phoonnx. A failed or unknown engine gives native-rate audio and a warning. `test/superres.test.ts` and `test/synthesize.test.ts` check this ([super-resolution.md](docs/super-resolution.md#how-it-runs)).
 5. `loadIndexVoice` accepts only single-graph VITS voices whose phoneme type is a key of `PHONEME_TYPE_PACKAGES`, and it rejects the rest before any download. The `reject` stage of the browser test checks this ([api.md](docs/api.md#phoonnxpyodide)).
 6. `test/browser/reference.json` comes from `test/browser/reference_ids.py`, run with Python phoonnx ([testing.md](docs/testing.md#the-browser-test)).
+7. The browser never loads or installs Python phoonnx. JavaScript owns the language routing, the sentence ids and the token rules, and scriptconv reads the text. `test/fixtures/check_holdout_ids.py` runs this front end on the 195 holdout rows of TigreGotico/IberianVITS_dii_o2i, in an environment with no phoonnx ([testing.md](docs/testing.md#the-ci-checks)).
 
 ## Before a push
 
