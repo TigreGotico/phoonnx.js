@@ -201,7 +201,7 @@ interface PyodideFrontendOptions {
 }
 ```
 
-micropip installs each PyPI package without a pin at its newest release, prereleases included. micropip, numpy, regex, python-dateutil, pytz and six come from the Pyodide distribution of `PYODIDE_VERSION` instead. They install at the version of that distribution, and `pins` cannot change them. `loadPyodideFrontend` returns a `PyodideFrontend`, and its `loadVoice` returns the `FrontendVoiceInfo` that the Python front end read from the voice config. The first call that loads Pyodide fixes `indexURL`, `extraPackages` and `pins`. Later calls ignore these three options.
+micropip installs each PyPI package without a pin at its newest release, prereleases included. micropip, numpy, regex, python-dateutil, pytz, packaging and six come from the Pyodide distribution of `PYODIDE_VERSION` instead. They install at the version of that distribution, and `pins` cannot change them. `loadPyodideFrontend` returns a `PyodideFrontend`, and its `loadVoice` returns the `FrontendVoiceInfo` that the Python front end read from the voice config. The first call that loads Pyodide fixes `indexURL`, `extraPackages` and `pins`. Later calls ignore these three options.
 
 The `pins` option gives each listed package an exact version, with `==` in the micropip requirement. A pin replaces the version floor of that package: `phoonnx` has the floor `>=13.2.0a1`. The key is the package name as the front end installs it, such as `o2i-lexicons`. A voice config lists the versions that trained it under `phonemizer_identity`. The phonemizer packages change the token ids, so a voice reads as trained only with those versions. This is the stack of TigreGotico/IberianVITS_dii_o2i:
 
@@ -244,11 +244,11 @@ const voice = await loadVoiceFromUrls(base + "model.onnx", base + "config.json")
 const blob = await synthesizeWav(voice, "O grupo recibiu boas críticas.", { language: "gl" });
 ```
 
-The Python front end maps the code to the id and reads the text with the phonemizer of that language. It calls `TTSVoice.prepare` of Python phoonnx with `SynthesisConfig(language=...)` and returns the token ids with `utterance.language_id`. phoonnx.js has no second map from codes to ids. Without `language`, the voice reads the text in its own language (`lang_code` of the config). A voice with no `lang_id_map` takes no language, and its `langid` input stays 0. The Python front end needs phoonnx 13.2.0a1 or newer.
+The Python front end maps the code to the id and reads the text with the phonemizer of that language. It calls `TTSVoice.prepare` of Python phoonnx with `SynthesisConfig(language=...)` and returns the token ids with `utterance.language_id`. phoonnx.js has no second map from codes to ids. Without `language`, the voice reads the text in its own language (`lang_code` of the config). A voice with no `lang_id_map` takes no language code, and without `language` its `langid` input stays 0. A numeric `language` goes to the graph as it is, also on a voice with no map. The Python front end needs phoonnx 13.2.0a1 or newer.
 
 A tokenizer returns a `TokenizerResult`: plain ids, or a `TokenizedText` of the form `{ ids, languageId }`. A `TokenizedText` gives `synthesize` the `langid` value. `ids` holds one list for each sentence, and `languageId` is `null` for a voice with no `lang_id_map`. A tokenizer receives `TokenizerOptions`, `{ language }`, as its third argument. `synthesize` throws an error when `language` is set and the tokenizer returns plain ids, or when the voice has no tokenizer of its own, as the unicode and espeak tokenizers have none.
 
-`loadVoiceFromUrls` takes `LoadVoiceFromUrlsOptions`: the options of `loadIndexVoice`, and `voiceId` and `lang`. The `tugaphone` phoneme type installs these packages: tugaphone, silabificador, tugalex, bifonia, orthography2ipa, o2i-lexicons, desacordo-ortografico, aportuguesador and phonematcher. All voices install phoonnx, scriptconv, quebra-frases, linguatag, text2spoken, numtag and chronologia.
+`loadVoiceFromUrls` takes `LoadVoiceFromUrlsOptions`: the options of `loadIndexVoice`, and `voiceId` and `lang`. The `tugaphone` phoneme type installs these packages: tugaphone, silabificador, tugalex, bifonia, orthography2ipa, o2i-lexicons, desacordo-ortografico, aportuguesador and phonematcher. All voices install phoonnx, scriptconv, quebra-frases, linguatag, langcodes, ovos-number-parser, unicode-rbnf, ovos-date-parser, chronologia, ovos-spec-tools, ovos-utils, dateparser, tzlocal, numtag and text2spoken.
 
 ## Phoneme alignments
 
