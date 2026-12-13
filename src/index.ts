@@ -7,6 +7,9 @@ export type {
   SynthesisResult,
   PhonemeAlignment,
   Tokenizer,
+  TokenizerOptions,
+  TokenizerResult,
+  TokenizedText,
   IndexVoiceEntry,
   IdMap,
 } from "./types.js";

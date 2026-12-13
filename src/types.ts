@@ -83,7 +83,25 @@ export interface LoadedVoice {
 export type Tokenizer = (
   text: string,
   idMap: IdMap,
-) => number[] | number[][] | Promise<number[] | number[][]>;
+  options?: TokenizerOptions,
+) => TokenizerResult | Promise<TokenizerResult>;
+
+/** What a tokenizer returns: ids, or ids with the `langid` the model takes. */
+export type TokenizerResult = number[] | number[][] | TokenizedText;
+
+/** Token ids and the language id of the model input. */
+export interface TokenizedText {
+  /** One id list per sentence. */
+  ids: number[][];
+  /** The `langid` input of the model, or null for a voice with no `lang_id_map`. */
+  languageId: number | null;
+}
+
+/** Options that synthesize() passes to a tokenizer. */
+export interface TokenizerOptions {
+  /** A code of the voice's `lang_id_map`, or an id. */
+  language?: string | number;
+}
 
 /** One voice of Python phoonnx's voice index (`phoonnx/voice_index/*.json`). */
 export interface IndexVoiceEntry {
@@ -156,6 +174,14 @@ export interface LoadVoiceOptions {
 
 /** Options for synthesize(). */
 export interface SynthesizeOptions {
+  /**
+   * The language of a multi-language voice: a code of its `lang_id_map`, such
+   * as "gl", or an id. The Python front end of `phoonnx/pyodide` maps it to
+   * the `langid` input and reads the text with the phonemizer of that language.
+   * Without it, the voice reads the text in its own language. Only voices of
+   * `phoonnx/pyodide` take this option.
+   */
+  language?: string | number;
   noiseScale?: number;
   lengthScale?: number;
   noiseW?: number;

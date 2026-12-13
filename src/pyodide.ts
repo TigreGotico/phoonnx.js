@@ -21,11 +21,13 @@ import type {
   IndexVoiceEntry,
   LoadedVoice,
   LoadVoiceOptions,
+  TokenizedText,
   VoiceConfig,
 } from "./types.js";
 import { fetchCached } from "./cache.js";
 import { createSession } from "./voice.js";
 import { voiceIdMap } from "./tokenize.js";
+import { requirements } from "./requirements.js";
 import frontendSource from "./python/frontend.py";
 
 /** Pyodide release the front end is tested with. */
@@ -58,7 +60,7 @@ const BASE_PACKAGES = [
   "ovos-number-parser", "unicode-rbnf", "ovos-date-parser", "chronologia",
   "ovos-spec-tools", "ovos-utils", "dateparser", "tzlocal", "numtag", "text2spoken",
 ];
-const PYODIDE_PACKAGES = ["numpy", "regex", "python-dateutil", "pytz"];
+const PYODIDE_PACKAGES = ["numpy", "regex", "python-dateutil", "pytz", "packaging"];
 
 /**
  * Extra PyPI packages per phoneme type, installed when the first voice of
@@ -71,7 +73,7 @@ export const PHONEME_TYPE_PACKAGES: Record<string, string[]> = {
   vosk: [],
   tugaphone: [
     "tugaphone", "silabificador", "tugalex", "bifonia", "orthography2ipa", "o2i-lexicons",
-    "desacordo-ortografico",
+    "desacordo-ortografico", "aportuguesador", "phonematcher",
   ],
   cotovia: ["pycotovia", "scriptconv-copyleft"],
   ahotts: ["ahotts-g2p", "scriptconv-copyleft"],
@@ -144,7 +146,7 @@ export interface PyodideFrontend {
     files: Record<string, ArrayBuffer>,
   ): Promise<FrontendVoiceInfo>;
   /** Token ids of each sentence of `text`, as Python phoonnx makes them. */
-  textToIds(key: string, text: string): number[][];
+  textToIds(key: string, text: string, language?: string | number): TokenizedText;
   /** Version of every installed Python distribution, by lowercase dashed name. */
   versions(): Record<string, string>;
 }
@@ -178,8 +180,7 @@ async function createFrontend(options: PyodideFrontendOptions): Promise<PyodideF
 
   const install = async (packages: string[]) => {
     if (packages.length === 0) return;
-    const requirements = packages.map((name) => (pins[name] ? `${name}==${pins[name]}` : name));
-    await micropip.install.callKwargs(requirements, { deps: false, pre: true });
+    await micropip.install.callKwargs(requirements(packages, pins), { deps: false, pre: true });
   };
   onProgress?.(0.5, "installing the phoonnx front end");
   await install([...BASE_PACKAGES, ...extraPackages]);
@@ -235,11 +236,13 @@ async function createFrontend(options: PyodideFrontendOptions): Promise<PyodideF
       }
     },
 
-    textToIds(key, text) {
-      const ids = textToIdsPy(key, text);
-      const out = ids.toJs() as number[][];
-      ids.destroy();
-      return out;
+    textToIds(key, text, language) {
+      const result = textToIdsPy(key, text, language ?? null);
+      const { ids, language_id } = result.toJs({
+        dict_converter: Object.fromEntries,
+      }) as { ids: number[][]; language_id: number | null };
+      result.destroy();
+      return { ids, languageId: language_id };
     },
 
     versions() {
@@ -283,6 +286,42 @@ export async function fetchVoiceIndex(
 
 /** Options for {@link loadIndexVoice}. */
 export interface LoadIndexVoiceOptions extends LoadVoiceOptions, PyodideFrontendOptions {}
+
+/** Options for {@link loadVoiceFromUrls}. */
+export interface LoadVoiceFromUrlsOptions extends LoadIndexVoiceOptions {
+  /** Voice id and cache key. Defaults to the model URL. */
+  voiceId?: string;
+  /** Language code of the voice. Defaults to `lang_code` of the config. */
+  lang?: string;
+}
+
+/**
+ * Load a voice from the URL of its ONNX model and the URL of its config, with
+ * the Python front end. The config names the phoneme type, and its
+ * `lang_id_map` makes the voice multi-language (see `language` of
+ * `synthesize`). The phoneme type must be a key of {@link PHONEME_TYPE_PACKAGES}.
+ */
+export async function loadVoiceFromUrls(
+  modelUrl: string,
+  configUrl: string,
+  options: LoadVoiceFromUrlsOptions = {},
+): Promise<LoadedVoice> {
+  const config = JSON.parse(
+    new TextDecoder().decode(await fetchCached(configUrl)),
+  ) as VoiceConfig & { lang_code?: string };
+  return loadIndexVoice(
+    {
+      voice_id: options.voiceId ?? modelUrl,
+      lang: options.lang ?? config.lang_code ?? "und",
+      model_url: modelUrl,
+      config_url: configUrl,
+      phoneme_type: config.phoneme_type,
+      alphabet: config.alphabet,
+      engine: "phoonnx",
+    },
+    options,
+  );
+}
 
 /**
  * Load a voice from Python phoonnx's voice index, with the Python front end.
@@ -355,7 +394,8 @@ export async function loadIndexVoice(
     idMap: voiceIdMap(config),
     sampleRate: info.sample_rate,
     provider,
-    tokenize: (text: string) => py.textToIds(entry.voice_id, text),
+    tokenize: (text: string, _idMap, tokenizeOptions) =>
+      py.textToIds(entry.voice_id, text, tokenizeOptions?.language),
     normalizeAudio: options.normalizeAudio ?? true,
   };
 }
