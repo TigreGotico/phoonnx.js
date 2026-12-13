@@ -203,6 +203,32 @@ interface PyodideFrontendOptions {
 
 micropip installs each PyPI package without a pin at its newest release, prereleases included. micropip, numpy, regex, python-dateutil, pytz and six come from the Pyodide distribution of `PYODIDE_VERSION` instead. They install at the version of that distribution, and `pins` cannot change them. `loadPyodideFrontend` returns a `PyodideFrontend`, and its `loadVoice` returns the `FrontendVoiceInfo` that the Python front end read from the voice config. The first call that loads Pyodide fixes `indexURL`, `extraPackages` and `pins`. Later calls ignore these three options.
 
+The `pins` option gives each listed package an exact version, with `==` in the micropip requirement. A pin replaces the version floor of that package: `phoonnx` has the floor `>=13.2.0a1`. The key is the package name as the front end installs it, such as `o2i-lexicons`. A voice config lists the versions that trained it under `phonemizer_identity`. The phonemizer packages change the token ids, so a voice reads as trained only with those versions. This is the stack of TigreGotico/IberianVITS_dii_o2i:
+
+```ts
+const voice = await loadVoiceFromUrls(base + "model.onnx", base + "config.json", {
+  pins: {
+    phoonnx: "13.2.0a1",
+    orthography2ipa: "9.1.15a2",
+    "o2i-lexicons": "0.10.2a1",
+    tugaphone: "4.1.7a6",
+    scriptconv: "0.0.4a224",
+    bifonia: "1.3.0a1",
+    aportuguesador: "0.4.0a1",
+    text2spoken: "0.0.2a313",
+    tugalex: "3.10.2a3",
+    "desacordo-ortografico": "1.0.0a1",
+    phonematcher: "3.1.6a11",
+    chronologia: "0.62.18a1",
+    linguatag: "7.4.0a1",
+    numtag: "4.20.1a1",
+    "quebra-frases": "0.3.8a9",
+  },
+});
+```
+
+With these versions, the Python front end gives the 195 holdout rows of that voice (`test/fixtures/check_holdout_ids.py`).
+
 `loadIndexVoice` throws an error before any download when the entry is not a single-graph VITS voice, or when its phoneme type is not a key of `PHONEME_TYPE_PACKAGES`.
 
 ## Multi-language voices

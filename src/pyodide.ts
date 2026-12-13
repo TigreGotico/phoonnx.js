@@ -27,6 +27,7 @@ import type {
 import { fetchCached } from "./cache.js";
 import { createSession } from "./voice.js";
 import { voiceIdMap } from "./tokenize.js";
+import { requirements } from "./requirements.js";
 import frontendSource from "./python/frontend.py";
 
 /** Pyodide release the front end is tested with. */
@@ -59,11 +60,6 @@ const BASE_PACKAGES = [
   "ovos-number-parser", "unicode-rbnf", "ovos-date-parser", "chronologia",
   "ovos-spec-tools", "ovos-utils", "dateparser", "tzlocal", "numtag", "text2spoken",
 ];
-/** Version floors of packages that the front end needs in a given release. */
-const FLOORS: Record<string, string> = {
-  // 13.2.0a1 routes the phonemizer per language (`SynthesisConfig.language`).
-  phoonnx: ">=13.2.0a1",
-};
 const PYODIDE_PACKAGES = ["numpy", "regex", "python-dateutil", "pytz", "packaging"];
 
 /**
@@ -184,9 +180,7 @@ async function createFrontend(options: PyodideFrontendOptions): Promise<PyodideF
 
   const install = async (packages: string[]) => {
     if (packages.length === 0) return;
-    const requirements = packages.map((name) =>
-      pins[name] ? `${name}==${pins[name]}` : name + (FLOORS[name] ?? ""));
-    await micropip.install.callKwargs(requirements, { deps: false, pre: true });
+    await micropip.install.callKwargs(requirements(packages, pins), { deps: false, pre: true });
   };
   onProgress?.(0.5, "installing the phoonnx front end");
   await install([...BASE_PACKAGES, ...extraPackages]);

@@ -35,6 +35,7 @@ npm test
 | `test/superres.test.ts` | The engine registry, the default engine and the warning for an unknown engine |
 | `test/pack.test.ts` | The package tarball holds the files that `exports` names for `phoonnx`, `phoonnx/voices` and `phoonnx/espeak`, with their type files. Run `npm run build` first |
 | `test/language.test.ts` | The `language` option reaches the tokenizer, and the language id reaches the `langid` input, with stub sessions |
+| `test/requirements.test.ts` | The micropip requirement strings: the phoonnx floor, and an exact pin that replaces it |
 | `test/synthesize.test.ts` | Super-resolution inside `synthesize`, with stub ONNX sessions |
 
 Python phoonnx owns the token-id fixture: `tests/fixtures/id_parity.json` in TigreGotico/phoonnx. `test/id_parity_fixture.mjs` downloads it at the commit in `PHOONNX_COMMIT`. To use a local copy, set `PHOONNX_ID_FIXTURE` to its path.
