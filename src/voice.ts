@@ -8,6 +8,7 @@ import type {
   SynthesisResult,
   PhonemeAlignment,
   Tokenizer,
+  TokenizerResult,
 } from "./types.js";
 import { fetchCached } from "./cache.js";
 import { keepsPunctuation, singleId, tokenizeUnicode, voiceIdMap } from "./tokenize.js";
@@ -72,12 +73,14 @@ async function readFloat32(tensor: ort.Tensor): Promise<Float32Array> {
  * Build the ONNX feeds for one id sequence. It knows every input name of the
  * phoonnx VITS adapter (piper/phoonnx, MMS and Hugging Face exports) and keeps
  * the ones the model declares. `scales` follows the rank the model declares, and
- * a declared speaker or language id is 0, as in Python phoonnx.
+ * a declared speaker id is 0, as in Python phoonnx. `languageId` is the
+ * `langid` value.
  */
 function buildFeeds(
   session: ort.InferenceSession,
   ids: number[],
   [noiseScale, lengthScale, noiseW]: number[],
+  languageId = 0,
 ): Record<string, ort.Tensor> {
   const int64 = (values: number[], dims: number[]) =>
     new ort.Tensor("int64", BigInt64Array.from(values, BigInt), dims);
@@ -100,7 +103,7 @@ function buildFeeds(
     noise_scale_w: () => float32([noiseW], [1]),
     length_scale: () => float32([lengthScale], [1]),
     sid: () => int64([0], [1]),
-    langid: () => int64([0], [1]),
+    langid: () => int64([languageId], [1]),
   };
   const feeds: Record<string, ort.Tensor> = {};
   for (const name of session.inputNames) if (all[name]) feeds[name] = all[name]();
@@ -219,6 +222,7 @@ export async function synthesize(
   } = {},
 ): Promise<SynthesisResult> {
   const {
+    language,
     noiseScale,
     lengthScale,
     noiseW,
@@ -230,8 +234,20 @@ export async function synthesize(
 
   const tokenize = options.tokenize ?? voice.tokenize;
   let tokens: number[] | number[][];
+  let languageId = 0;
   if (tokenize) {
-    tokens = await tokenize(text, voice.idMap);
+    const result: TokenizerResult = await tokenize(text, voice.idMap, { language });
+    if (Array.isArray(result)) {
+      if (language !== undefined) {
+        throw new Error("The tokenizer gives no language id: `language` needs a voice of phoonnx/pyodide.");
+      }
+      tokens = result;
+    } else {
+      tokens = result.ids;
+      languageId = result.languageId ?? 0;
+    }
+  } else if (language !== undefined) {
+    throw new Error("`language` needs a voice of phoonnx/pyodide, which maps it to the langid input.");
   } else if (voice.entry.phonemeType === "unicode") {
     tokens = await tokenizeUnicode(text, voice.idMap, { keepPunctuation: voice.keepPunctuation });
   } else {
@@ -261,7 +277,7 @@ export async function synthesize(
   let upscaledRate = voice.sampleRate;
   let alignments: PhonemeAlignment[] | null = null;
   for (const ids of sentences) {
-    const results = await voice.session.run(buildFeeds(voice.session, ids, scales));
+    const results = await voice.session.run(buildFeeds(voice.session, ids, scales, languageId));
     const audioTensor = results[voice.session.outputNames[0]];
     let samples = await readFloat32(audioTensor);
     if (voice.normalizeAudio) samples = peakNormalize(samples);

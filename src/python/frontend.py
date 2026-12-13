@@ -63,6 +63,7 @@ if isinstance(_hub_errors, _StubModule):
         setattr(_hub_errors, _name, type(_name, (Exception,), {}))
 
 from phoonnx import model_manager, voice as voice_module  # noqa: E402
+from phoonnx.config import SynthesisConfig  # noqa: E402
 from phoonnx.engines import get_adapter  # noqa: E402
 
 _GRAPH = Path("/phoonnx-js/model.onnx")
@@ -116,6 +117,17 @@ def load_voice(key: str, entry: dict, files: dict) -> dict:
     }
 
 
-def text_to_ids(key: str, text: str) -> list:
-    """The token ids of each sentence of ``text``, as phoonnx feeds them."""
-    return [[int(i) for i in utterance.ids] for utterance in _voices[key].prepare(text)]
+def text_to_ids(key: str, text: str, language=None) -> dict:
+    """The token ids of each sentence of ``text``, as phoonnx feeds them.
+
+    ``language`` is a code of the voice's ``lang_id_map``, or an id. The result
+    holds ``ids`` and ``language_id``, the id that the model takes as ``langid``
+    (``None`` for a voice with no ``lang_id_map``).
+    """
+    config = SynthesisConfig(language=language)
+    utterances = list(_voices[key].prepare(text, config))
+    language_ids = {u.language_id for u in utterances}
+    return {
+        "ids": [[int(i) for i in u.ids] for u in utterances],
+        "language_id": language_ids.pop() if language_ids else None,
+    }
