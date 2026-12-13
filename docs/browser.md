@@ -123,7 +123,7 @@ const tokenize = makeEspeakTokenizer(espeakFactory, espeakWasmUrl);
 
 ## A voice from the Python voice index
 
-`phoonnx/pyodide` loads the single-graph VITS voices of the voice index of Python phoonnx. The token ids of these voices come from the Python front end in [Pyodide](https://pyodide.org). The front end is phoonnx, scriptconv and the phonemizer of the voice. The front end splits the text into sentences, expands numbers, dates and abbreviations, and phonemizes, as Python phoonnx does. The model still runs in onnxruntime-web.
+`phoonnx/pyodide` loads the single-graph VITS voices of the voice index of Python phoonnx. The text front end of these voices has two parts. JavaScript reads the voice config. It picks the phonemizer of the language, reads the language id, and maps the phonemes to token ids with the blank, BOS and EOS rules of the config. [Pyodide](https://pyodide.org) runs scriptconv and the phonemizer packages that the config names. They split the text into sentences, expand numbers, dates and abbreviations, and phonemize. Python phoonnx is not installed. The model still runs in onnxruntime-web.
 
 ```js
 import { synthesizeWav } from "phoonnx";
@@ -140,7 +140,7 @@ console.log("wav type:", blob.type);
 
 ```text
 loading Python
-installing the phoonnx front end
+installing the text front end
 Python ready
 initializing
 No available adapters.
@@ -149,9 +149,9 @@ phoneme type: graphemes sample rate: 16000
 wav type: audio/wav
 ```
 
-The output leaves out the two summary lines of Pyodide, `Loading …` and `Loaded …`, and a WARNING line with a time stamp from the Python phoonnx log. The front end does not load onnxruntime, and phoonnx logs that.
+The output leaves out the two summary lines of Pyodide, `Loading …` and `Loaded …`.
 
-Pyodide loads only when a voice needs it. The first such voice downloads Pyodide from the jsDelivr CDN and the Python wheels from PyPI, and the browser caches them. The phoneme types with a front end are the keys of `PHONEME_TYPE_PACKAGES`: `graphemes`, `vosk`, `tugaphone`, `cotovia` and `ahotts`. The `tugaphone`, `cotovia` and `ahotts` types install more packages when their first voice loads. The `cotovia` and `ahotts` types install pycotovia, ahotts-g2p and scriptconv-copyleft. pycotovia and ahotts-g2p are GPL-3.0-or-later. On PyPI, scriptconv-copyleft declares the licence expression `Apache-2.0 AND GPL-3.0-only AND GPL-3.0-or-later AND CC-BY-4.0`.
+Pyodide loads only when a voice needs it. The first such voice downloads Pyodide from the jsDelivr CDN and the Python wheels from PyPI, and the browser caches them. The phoneme types with a front end are the keys of `PHONEME_TYPE_PACKAGES`: `graphemes`, `vosk`, `tugaphone`, `orthography2ipa`, `cotovia` and `ahotts`. The `tugaphone`, `orthography2ipa`, `cotovia` and `ahotts` types install more packages when their first voice loads. A multi-language voice also installs the packages of every phoneme type in its `phonemizer_identity_by_lang`. The `cotovia` and `ahotts` types install pycotovia, ahotts-g2p and scriptconv-copyleft. pycotovia and ahotts-g2p are GPL-3.0-or-later. On PyPI, scriptconv-copyleft declares the licence expression `Apache-2.0 AND GPL-3.0-only AND GPL-3.0-or-later AND CC-BY-4.0`.
 
 One Pyodide runtime serves every voice on the page. The first call that loads it fixes `indexURL`, `extraPackages` and `pins`. Later calls ignore these three options.
 

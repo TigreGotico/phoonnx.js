@@ -1,133 +1,107 @@
-"""Text to token ids through the phoonnx front end, for phoonnx.js.
+"""Text to phoneme symbols through scriptconv, for phoonnx.js.
 
-phoonnx.js runs this module in Pyodide. The ONNX graph runs in
-onnxruntime-web, so this module never opens one. It maps each URL of a voice
-index entry to the file phoonnx.js already downloaded, loads the voice with
-``TTSModelInfo.load`` as Python phoonnx does, and reads the token ids of each
-sentence from ``TTSVoice.prepare``, the text step of ``TTSVoice.synthesize``.
-
-Packages that phoonnx needs only to download files or to open a graph are
-replaced by empty modules when they are not installed. No front-end code path
-calls them.
+phoonnx.js runs this module in Pyodide. It reads text with the text frontend
+of scriptconv: text2spoken normalisation, the sentence cut, and the phonemizer
+that a voice config names. JavaScript picks the phonemizer for a language and
+turns the symbols into token ids, so this module never loads a voice, a model
+or a vocabulary.
 """
-import sys
-import types
-from pathlib import Path
+import copy
+import functools
+import re
+import unicodedata
+
+import text2spoken
+from linguatag import lang_distance, standardize_lang
+from scriptconv.frontend import FrontendConfig, Stages, TextFrontend, spoken_normalizer
+from scriptconv.graph import DEFAULT_GRAPH
+from scriptconv.phonemizers import get_phonemizer
+from scriptconv.phonemizers.enums import Alphabet
+from scriptconv.scripts import normalize_script_tag
+
+_CASINGS = {"ignore": None, "lower": str.lower, "upper": str.upper, "casefold": str.casefold}
+_INLINE_BLOCK = re.compile(r"\[\[(.*?)\]\]")
+_ARABIC_DISTANCE = 5
 
 
-class _Placeholder:
-    """Stands in for any class of a package that is not installed."""
+def normalize_lang(lang: str) -> str:
+    """The language code in standard form, without a default region."""
+    if lang in ("tgl", "tl"):
+        return "tl"  # langcodes reads tl as fil
+    parts = re.split(r"[-_]", lang.lower())
+    if len(parts) > 1:
+        script = next((normalize_script_tag(p) for p in parts[1:] if normalize_script_tag(p)), None)
+        if script:
+            lang = f"{parts[0]}-{script}"
+        elif "dialect" in parts[1:]:
+            tags = []
+            for name in (p for p in parts[1:] if p != "dialect"):
+                folded = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+                folded = re.sub(r"[^a-z0-9]", "", folded.lower())
+                tags += [folded[i:i + 8] for i in range(0, len(folded), 8)]
+            tags = [t for t in tags if t]
+            lang = f"{parts[0]}-x-" + "-".join(tags) if tags else parts[0]
+    return standardize_lang(lang)
 
-    def __init__(self, *args, **kwargs):
-        raise RuntimeError("phoonnx.js front end: this call needs a package it does not load")
+
+@functools.lru_cache(maxsize=None)
+def _frontend(backend, alphabet, model, keep_punctuation, casing, lang, phonemizer_lang):
+    phonemizer = get_phonemizer(backend, Alphabet(alphabet), model or None)
+    if "normalize" not in phonemizer.owned_stages:
+        phonemizer.normalizer = text2spoken.normalize
+    phonemizer.keep_punctuation = keep_punctuation
+    normalizer = phonemizer.normalizer
+    if normalizer is None and "normalize" in phonemizer.owned_stages:
+        normalizer = spoken_normalizer()
+    reader = phonemizer
+    if phonemizer.normalizer is not None:
+        reader = copy.copy(phonemizer)
+        reader.normalizer = None
+    return TextFrontend(
+        FrontendConfig(lang=lang, normalizer=normalizer, keep_punctuation=keep_punctuation,
+                       stages=Stages(casing=_CASINGS[casing]), phonemizer_lang=phonemizer_lang),
+        backend=reader)
 
 
-class _StubModule(types.ModuleType):
-    """A module whose every attribute is a placeholder class or submodule."""
+def _convert_blocks(text: str, alphabet: str, lang: str) -> str:
+    """Inline ``[[ipa]]`` blocks in the alphabet of the voice, where scriptconv has a path."""
+    if alphabet in ("ipa", "arpa") or not _INLINE_BLOCK.search(text):
+        return text
 
-    def __getattr__(self, name: str):
-        if name.startswith("__"):
-            raise AttributeError(name)
-        value = type(name, (_Placeholder,), {})
-        setattr(self, name, value)
-        return value
-
-
-def _stub(*names: str) -> None:
-    for name in names:
+    def convert(block):
         try:
-            __import__(name)
-        except ImportError:
-            parts = name.split(".")
-            for i in range(1, len(parts) + 1):
-                sub = ".".join(parts[:i])
-                if sub not in sys.modules:
-                    sys.modules[sub] = _StubModule(sub)
-                if i > 1:
-                    setattr(sys.modules[".".join(parts[:i - 1])], parts[i - 1], sys.modules[sub])
+            return f"[[{DEFAULT_GRAPH.convert(block[1], 'ipa', alphabet, lang=lang)}]]"
+        except ValueError:
+            return block[0]
+
+    return _INLINE_BLOCK.sub(convert, text)
 
 
-_stub("onnxruntime", "requests", "huggingface_hub.constants", "huggingface_hub.errors",
-      "json_database")
+def phonemize(text, backend, alphabet="ipa", model=None, keep_punctuation=False, casing="ignore",
+              voice_lang="und", lang=None, phonemizer_lang=None, stage_lang=None, diacritize=None,
+              diacritizer_model=None):
+    """The phoneme symbols of each sentence of ``text``, as a list of lists of strings.
 
-_hub_constants = sys.modules["huggingface_hub.constants"]
-if isinstance(_hub_constants, _StubModule):
-    # phoonnx builds paths from HF_HUB_CACHE and tests HF_HUB_OFFLINE when it loads a voice.
-    _hub_constants.HF_HUB_CACHE = "/phoonnx-js/hf-cache"
-    _hub_constants.HF_HUB_OFFLINE = True
-
-_hub_errors = sys.modules["huggingface_hub.errors"]
-if isinstance(_hub_errors, _StubModule):
-    # phoonnx names these classes in an except clause, which needs real exceptions.
-    for _name in ("EntryNotFoundError", "LocalEntryNotFoundError", "OfflineModeIsEnabled"):
-        setattr(_hub_errors, _name, type(_name, (Exception,), {}))
-
-from phoonnx import model_manager, voice as voice_module  # noqa: E402
-from phoonnx.config import SynthesisConfig  # noqa: E402
-from phoonnx.engines import get_adapter  # noqa: E402
-
-_GRAPH = Path("/phoonnx-js/model.onnx")
-_files: dict = {}
-_voices: dict = {}
+    ``backend`` is a phoneme type of scriptconv. ``voice_lang`` is the language
+    of the voice config. The frontend reads ``lang``, or the voice language when
+    that is ``None``. ``stage_lang`` is the language of this text when it differs.
+    ``diacritize`` of ``None`` follows the voice language: Arabic diacritizes.
+    """
+    voice_lang = normalize_lang(voice_lang or "und")
+    frontend = _frontend(backend, alphabet, model, keep_punctuation, casing,
+                         lang or voice_lang, phonemizer_lang)
+    if diacritize is None:
+        diacritize = lang_distance(voice_lang, "ar") <= _ARABIC_DISTANCE
+    stages = Stages(diacritize=diacritize, diacritizer_model=diacritizer_model, lang=stage_lang)
+    text = _convert_blocks(text, alphabet, voice_lang)
+    return [list(segment.phonemes)
+            for segment in frontend.segments(text, stages, join_sentences=True)
+            if segment.phonemes]
 
 
-def _resolve(url: str, timeout: int = 120) -> Path:
+def convert_alphabet(text, source, target, lang):
+    """``text`` in alphabet ``source`` as alphabet ``target``, unchanged where scriptconv has no path."""
     try:
-        return Path(_files[url])
-    except KeyError:
-        raise FileNotFoundError(f"phoonnx.js did not provide {url}") from None
-
-
-def _no_session(*args, **kwargs):
-    return None
-
-
-def _vits_adapter(*args, **kwargs):
-    # phoonnx.js runs single-graph VITS models only; the adapter builds no
-    # token ids, so its choice does not change them.
-    return get_adapter("vits")
-
-
-model_manager._resolve = _resolve
-model_manager.TTSModelInfo._fetch_onnx = lambda self, url: _GRAPH
-model_manager.make_session = _no_session
-voice_module.make_session = _no_session
-voice_module.detect_engine = _vits_adapter
-
-
-def load_voice(key: str, entry: dict, files: dict) -> dict:
-    """Load the voice ``entry`` (one voice index record) under ``key``.
-
-    ``files`` maps each URL of the entry to the path of its file in the
-    Pyodide file system. The model URL needs no file.
-    """
-    _files.update(files)
-    info = model_manager.TTSModelInfo(**entry)
-    voice = info.load()
-    _voices[key] = voice
-    config = voice.config
-    return {
-        "sample_rate": config.sample_rate,
-        "noise_scale": config.noise_scale,
-        "length_scale": config.length_scale,
-        "noise_w_scale": config.noise_w_scale,
-        "num_speakers": config.num_speakers,
-        "phoneme_type": config.phoneme_type.value,
-        "lang_code": config.lang_code,
-    }
-
-
-def text_to_ids(key: str, text: str, language=None) -> dict:
-    """The token ids of each sentence of ``text``, as phoonnx feeds them.
-
-    ``language`` is a code of the voice's ``lang_id_map``, or an id. The result
-    holds ``ids`` and ``language_id``, the id that the model takes as ``langid``
-    (``None`` for a voice with no ``lang_id_map``).
-    """
-    config = SynthesisConfig(language=language)
-    utterances = list(_voices[key].prepare(text, config))
-    language_ids = {u.language_id for u in utterances}
-    return {
-        "ids": [[int(i) for i in u.ids] for u in utterances],
-        "language_id": language_ids.pop() if language_ids else None,
-    }
+        return DEFAULT_GRAPH.convert(text, source, target, lang=normalize_lang(lang or "und"))
+    except ValueError:
+        return text

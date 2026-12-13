@@ -28,22 +28,97 @@ export function singleId(idMap: IdMap, symbol: string, fallback: number): number
   return typeof id === "number" ? id : fallback;
 }
 
+/** How a tokenizer frames the ids of the symbols: blanks, BOS and EOS. */
+export interface TokenizerSettings {
+  /** Id of the blank token, or null when the vocabulary has none. */
+  blank: number | null;
+  bos: number | null;
+  eos: number | null;
+  /** A blank goes between the ids, and at both ends unless `blankAtStart` or `blankAtEnd` is off. */
+  addBlank: boolean;
+  blankAtStart: boolean;
+  blankAtEnd: boolean;
+  /** BOS and EOS wrap the ids. */
+  useEosBos: boolean;
+  /** Adjacent symbols that spell a multi-character key of the map read as that key. */
+  foldCompounds: boolean;
+}
+
+/** Piper's settings: ids 0, 1 and 2 for `_`, `^` and `$` unless the map names them. */
+export function defaultTokenizerSettings(idMap: IdMap): TokenizerSettings {
+  return {
+    blank: singleId(idMap, "_", 0),
+    bos: singleId(idMap, "^", 1),
+    eos: singleId(idMap, "$", 2),
+    addBlank: true,
+    blankAtStart: true,
+    blankAtEnd: true,
+    useEosBos: true,
+    foldCompounds: true,
+  };
+}
+
+/**
+ * The tokenizer settings of a phoonnx config, as `TTSTokenizer.from_phoonnx_config`
+ * reads them. The blank, BOS and EOS tokens are names (`blank`, `bos`, `eos`,
+ * `_`, `^` and `$` by default), and their ids come from the map. A config that
+ * puts a blank between words or after chosen symbols needs a tokenizer that
+ * phoonnx.js does not have, so it throws an error.
+ */
+export function tokenizerSettings(config: VoiceConfig, idMap: IdMap): TokenizerSettings {
+  if (config.add_blank_word) throw new Error("add_blank_word voices have no tokenizer in phoonnx.js");
+  if (config.blank_after) throw new Error("blank_after voices have no tokenizer in phoonnx.js");
+  const idOf = (name: string | null | undefined, fallback: string): number | null => {
+    const id = idMap[name || fallback];
+    return typeof id === "number" ? id : null;
+  };
+  return {
+    blank: idOf(config.blank, "_"),
+    bos: idOf(config.bos, "^"),
+    eos: idOf(config.eos, "$"),
+    addBlank: config.add_blank_char ?? true,
+    blankAtStart: config.blank_at_start ?? true,
+    blankAtEnd: config.blank_at_end ?? true,
+    useEosBos: config.use_eos_bos ?? true,
+    foldCompounds: config.fold_compounds ?? true,
+  };
+}
+
+/** The ids of `ids` with the blanks, BOS and EOS of `settings`, as `TTSTokenizer.tokenize` puts them. */
+function frameIds(ids: number[], settings: TokenizerSettings): number[] {
+  const { blank, bos, eos } = settings;
+  let seq = ids;
+  if (settings.addBlank && blank !== null) {
+    seq = new Array<number>(ids.length * 2 + 1).fill(blank);
+    ids.forEach((id, i) => { seq[2 * i + 1] = id; });
+    if (!settings.blankAtStart) seq = seq.slice(1);
+    if (!settings.blankAtEnd) seq = seq.slice(0, -1);
+  } else if (settings.blankAtStart && blank !== null) {
+    seq = [blank, ...ids];
+  }
+  if (settings.useEosBos && bos !== null && eos !== null) seq = [bos, ...seq, eos];
+  return seq;
+}
+
 /**
  * Symbols to token ids, as phoonnx's TTSTokenizer reads them: a symbol
  * that is not in the map falls back to its canonical decomposition when every
  * part is in the map, then to its lowercase form or the decomposition of that
  * form, and is dropped otherwise.
- * Multi-character map keys fold adjacent symbols, longest key first. A blank
- * id goes between the ids, and BOS and EOS wrap them.
+ * Multi-character map keys fold adjacent symbols, longest key first. The
+ * settings place the blank ids and BOS and EOS (Piper's by default).
  */
-export function symbolsToIds(symbols: string[], idMap: IdMap): number[] {
-  const blank = singleId(idMap, "_", 0);
-  const bos = singleId(idMap, "^", 1);
-  const eos = singleId(idMap, "$", 2);
-  const compounds = Object.keys(idMap)
-    .map((key) => Array.from(key))
-    .filter((chars) => chars.length > 1)
-    .sort((a, b) => b.length - a.length);
+export function symbolsToIds(
+  symbols: string[],
+  idMap: IdMap,
+  settings: TokenizerSettings = defaultTokenizerSettings(idMap),
+): number[] {
+  const compounds = settings.foldCompounds
+    ? Object.keys(idMap)
+        .map((key) => Array.from(key))
+        .filter((chars) => chars.length > 1)
+        .sort((a, b) => b.length - a.length)
+    : [];
 
   const ids: number[] = [];
   let folded = 0;
@@ -78,11 +153,7 @@ export function symbolsToIds(symbols: string[], idMap: IdMap): number[] {
     if (Array.isArray(id)) ids.push(...id);
     else ids.push(id);
   }
-
-  const seq: number[] = [bos, blank];
-  for (const id of ids) seq.push(id, blank);
-  seq.push(eos);
-  return seq;
+  return frameIds(ids, settings);
 }
 
 /**

@@ -17,7 +17,7 @@ The package has four entry points. Each one ships as ESM and CommonJS with type 
 | `phoonnx` | Voice loading, synthesis, the unicode tokenizer, WAV encoding, super-resolution |
 | `phoonnx/voices` | The built-in voice registry |
 | `phoonnx/espeak` | The espeak-ng tokenizer. You supply the `espeak-ng` package |
-| `phoonnx/pyodide` | The Python front end and the voice index of Python phoonnx |
+| `phoonnx/pyodide` | The Python text front end and the voice index of Python phoonnx |
 
 ## phoonnx
 
@@ -182,11 +182,11 @@ interface VoiceEntry {
 | Export | What it does |
 |---|---|
 | `fetchVoiceIndex(base?, files?)` | Downloads the voice index files of Python phoonnx and returns the single-graph VITS voices as a `Map` keyed by `voice_id` |
-| `loadIndexVoice(entry, options?)` | Loads one index voice. The token ids come from the Python front end in Pyodide |
+| `loadIndexVoice(entry, options?)` | Loads one index voice. Scriptconv in Pyodide reads the text into phonemes, and JavaScript turns them into token ids |
 | `loadVoiceFromUrls(modelUrl, configUrl, options?)` | Loads a voice from the URL of its ONNX model and the URL of its config. The config names the phoneme type |
-| `loadPyodideFrontend(options?)` | Loads Pyodide and the front-end packages. Every call on the page shares the first instance |
+| `loadPyodideFrontend(options?)` | Loads Pyodide and the base packages of the text front end. Every call on the page shares the first instance |
 | `isVitsEntry(entry)` | Whether phoonnx.js can run an index entry: a VITS engine with one graph |
-| `PHONEME_TYPE_PACKAGES` | The phoneme types with a front end, and the extra PyPI packages each type installs |
+| `PHONEME_TYPE_PACKAGES` | The phoneme types with a front end, and the extra PyPI packages each type installs: `graphemes`, `vosk`, `tugaphone`, `orthography2ipa`, `cotovia` and `ahotts` |
 | `VITS_INDEX_FILES`, `VOICE_INDEX_BASE` | The index files that `fetchVoiceIndex` reads, and their base URL on the `dev` branch of phoonnx |
 | `PYODIDE_VERSION` | The Pyodide release that the front end loads by default |
 
@@ -201,14 +201,13 @@ interface PyodideFrontendOptions {
 }
 ```
 
-micropip installs each PyPI package without a pin at its newest release, prereleases included. micropip, numpy, regex, python-dateutil, pytz, packaging and six come from the Pyodide distribution of `PYODIDE_VERSION` instead. They install at the version of that distribution, and `pins` cannot change them. `loadPyodideFrontend` returns a `PyodideFrontend`, and its `loadVoice` returns the `FrontendVoiceInfo` that the Python front end read from the voice config. The first call that loads Pyodide fixes `indexURL`, `extraPackages` and `pins`. Later calls ignore these three options.
+micropip installs each PyPI package without a pin at its newest release, prereleases included. micropip, numpy, regex, python-dateutil, pytz, packaging and six come from the Pyodide distribution of `PYODIDE_VERSION` instead. They install at the version of that distribution, and `pins` cannot change them. `loadPyodideFrontend` returns a `PyodideFrontend`. Its `phonemize` reads a text into the phoneme symbols of each sentence, `install` adds PyPI packages, and `versions` lists the installed distributions. The first call that loads Pyodide fixes `indexURL`, `extraPackages` and `pins`. Later calls ignore these three options.
 
-The `pins` option gives each listed package an exact version, with `==` in the micropip requirement. A pin replaces the version floor of that package: `phoonnx` has the floor `>=13.2.0a1`. The key is the package name as the front end installs it, such as `o2i-lexicons`. A voice config lists the versions that trained it under `phonemizer_identity`. The phonemizer packages change the token ids, so a voice reads as trained only with those versions. This is the stack of TigreGotico/IberianVITS_dii_o2i:
+The `pins` option gives each listed package an exact version, with `==` in the micropip requirement. A package with no pin installs at its newest release. The key is the package name as the front end installs it, such as `o2i-lexicons`. A voice config lists the versions that trained it under `phonemizer_identity`. The phonemizer packages change the token ids, so a voice reads as trained only with those versions. This is the stack of TigreGotico/IberianVITS_dii_o2i:
 
 ```ts
 const voice = await loadVoiceFromUrls(base + "model.onnx", base + "config.json", {
   pins: {
-    phoonnx: "13.2.0a1",
     orthography2ipa: "9.1.15a2",
     "o2i-lexicons": "0.10.2a1",
     tugaphone: "4.1.7a6",
@@ -227,9 +226,9 @@ const voice = await loadVoiceFromUrls(base + "model.onnx", base + "config.json",
 });
 ```
 
-With these versions, the Python front end gives the 195 holdout rows of that voice (`test/fixtures/check_holdout_ids.py`).
+With these versions, the text front end gives the ids and the language id of the 195 holdout rows of that voice (`test/fixtures/check_holdout_ids.py`).
 
-`loadIndexVoice` throws an error before any download when the entry is not a single-graph VITS voice, or when its phoneme type is not a key of `PHONEME_TYPE_PACKAGES`.
+`loadIndexVoice` throws an error before any download when the entry is not a single-graph VITS voice, or when its phoneme type is not a key of `PHONEME_TYPE_PACKAGES`. It throws an error after the config download when a phoneme type in `phonemizer_identity_by_lang` is not a key. A voice reads its vocabulary and its token settings from its config, so an entry with no `config_url` throws an error.
 
 ## Multi-language voices
 
@@ -244,11 +243,18 @@ const voice = await loadVoiceFromUrls(base + "model.onnx", base + "config.json")
 const blob = await synthesizeWav(voice, "O grupo recibiu boas críticas.", { language: "gl" });
 ```
 
-The Python front end maps the code to the id and reads the text with the phonemizer of that language. It calls `TTSVoice.prepare` of Python phoonnx with `SynthesisConfig(language=...)` and returns the token ids with `utterance.language_id`. phoonnx.js has no second map from codes to ids. Without `language`, the voice reads the text in its own language (`lang_code` of the config). A voice with no `lang_id_map` takes no language code, and without `language` its `langid` input stays 0. A numeric `language` goes to the graph as it is, also on a voice with no map. The Python front end needs phoonnx 13.2.0a1 or newer.
+JavaScript reads the language from the config of the voice:
+
+1. A code maps to its id in `lang_id_map`. The match ignores case and reads `_` as `-`. A code that the map lacks falls back to its primary subtag, and a code that is still missing throws an error. An id goes to the model as it is.
+2. Without `language`, the text is in the language of the voice (`lang_code` of the config), and the voice uses the id of that code.
+3. Id 0 of a voice with `phonemizer_identity_by_lang` takes IPA text. No phonemizer reads it: JavaScript cuts the text into chunks, and each symbol is one character.
+4. Another id picks the entry of `phonemizer_identity_by_lang` for its code. The entry names the phoneme type (`backend`) and the language of the phonemizer (`lang`). A code with no entry uses the phoneme type of the voice.
+
+The tokenizer applies the phonetic spellings of the language of the voice, then scriptconv reads the text with the phonemizer that the plan names. JavaScript maps each sentence to ids with `phoneme_id_map`. It puts the blank token between the ids and at both ends, and BOS and EOS around them, as the flags of the config say (`add_blank_char`, `blank_at_start`, `blank_at_end`, `use_eos_bos`, `fold_compounds`; the names of the tokens are `blank`, `bos` and `eos`). A config that sets `add_blank_word` or `blank_after` has no tokenizer in phoonnx.js. A voice with no `lang_id_map` takes no language code, and without `language` its `langid` input stays 0. A numeric `language` goes to the graph as it is, also on a voice with no map. 
 
 A tokenizer returns a `TokenizerResult`: plain ids, or a `TokenizedText` of the form `{ ids, languageId }`. A `TokenizedText` gives `synthesize` the `langid` value. `ids` holds one list for each sentence, and `languageId` is `null` for a voice with no `lang_id_map`. A tokenizer receives `TokenizerOptions`, `{ language }`, as its third argument. `synthesize` throws an error when `language` is set and the tokenizer returns plain ids, or when the voice has no tokenizer of its own, as the unicode and espeak tokenizers have none.
 
-`loadVoiceFromUrls` takes `LoadVoiceFromUrlsOptions`: the options of `loadIndexVoice`, and `voiceId` and `lang`. The `tugaphone` phoneme type installs these packages: tugaphone, silabificador, tugalex, bifonia, orthography2ipa, o2i-lexicons, desacordo-ortografico, aportuguesador and phonematcher. All voices install phoonnx, scriptconv, quebra-frases, linguatag, langcodes, ovos-number-parser, unicode-rbnf, ovos-date-parser, chronologia, ovos-spec-tools, ovos-utils, dateparser, tzlocal, numtag and text2spoken.
+`loadVoiceFromUrls` takes `LoadVoiceFromUrlsOptions`: the options of `loadIndexVoice`, and `voiceId` and `lang`. The `tugaphone` phoneme type installs these packages: tugaphone, silabificador, tugalex, bifonia, orthography2ipa, o2i-lexicons, desacordo-ortografico, aportuguesador and phonematcher. The `orthography2ipa` type installs orthography2ipa, o2i-lexicons and phonematcher. Each distribution that `phonemizer_identity` or `phonemizer_identity_by_lang` names installs too. All voices install scriptconv, quebra-frases, linguatag, unicode-rbnf, chronologia, numtag and text2spoken.
 
 ## Phoneme alignments
 

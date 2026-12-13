@@ -31,6 +31,19 @@ export interface VoiceEntry {
   haCompatible: boolean;
 }
 
+/** The phonemizer of one language, as a voice config records it. */
+export interface PhonemizerIdentity {
+  /** Phoneme type of scriptconv, such as `orthography2ipa`. */
+  backend: string;
+  /** The PyPI distribution that holds the phonemizer. */
+  distribution?: string;
+  version?: string;
+  /** The language that the phonemizer reads. */
+  lang?: string;
+  /** The packages and versions of the run that made the voice, as `name==version;name==version`. */
+  revision?: string;
+}
+
 /** Raw JSON config loaded from HuggingFace alongside the ONNX model. */
 export interface VoiceConfig {
   phoneme_id_map: Record<string, number | number[]>;
@@ -42,10 +55,36 @@ export interface VoiceConfig {
   piper_version?: string;
   alphabet?: string;
   phoneme_type?: string;
+  /** Code of the voice's own language. */
+  lang_code?: string;
+  /** Language that the phonemizer reads when it differs from `lang_code`. */
+  phonemizer_lang?: string | null;
+  phonemizer_model?: string | null;
+  /** `ignore`, `lower`, `upper` or `casefold`: the casing of the text before it is read. */
+  text_casing?: string;
+  /** Language code to language id, for a voice whose model takes a `langid` input. Id 0 reads IPA. */
+  lang_id_map?: Record<string, number>;
+  /** The phonemizer of each language of `lang_id_map`. A language with no entry uses `phoneme_type`. */
+  phonemizer_identity_by_lang?: Record<string, PhonemizerIdentity>;
+  /** The phonemizer that trained the voice. */
+  phonemizer_identity?: PhonemizerIdentity | null;
+  /** Names of the blank, BOS and EOS tokens in `phoneme_id_map`. */
+  blank?: string | null;
+  bos?: string | null;
+  eos?: string | null;
+  add_blank_char?: boolean;
+  add_blank_word?: boolean;
+  blank_at_start?: boolean;
+  blank_at_end?: boolean;
+  use_eos_bos?: boolean;
+  fold_compounds?: boolean;
+  blank_after?: string[] | null;
   inference?: {
-    noise_scale?: number;
-    length_scale?: number;
-    noise_w?: number;
+    noise_scale?: number | null;
+    length_scale?: number | null;
+    noise_w?: number | null;
+    add_diacritics?: boolean | null;
+    diacritizer_model?: string | null;
   };
   audio?: { sample_rate?: number };
   sample_rate?: number;

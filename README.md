@@ -16,7 +16,7 @@ Its unicode and espeak tokenizers split the text into sentences as the Python [T
 |---|---|---|
 | `unicode` | The Miro and Dii unicode voices | NFD normalization, then one id for each codepoint |
 | `espeak` | The Miro and Dii espeak voices and the pt-PT voices Voice 3 and Voice 4. Each one also loads in Piper | espeak-ng in WebAssembly turns the text into IPA, then one id for each symbol |
-| `graphemes`, `vosk`, `tugaphone`, `cotovia`, `ahotts` | Meta MMS, Coqui grapheme VITS, vosk-tts, Miro and Dii tugaphone, and the Galician, Basque and Spanish VITS voices of Proxecto Nós and HiTZ | The Python phoonnx front end, run in [Pyodide](https://pyodide.org) |
+| `graphemes`, `vosk`, `tugaphone`, `cotovia`, `ahotts` | Meta MMS, Coqui grapheme VITS, vosk-tts, Miro and Dii tugaphone, and the Galician, Basque and Spanish VITS voices of Proxecto Nós and HiTZ | JavaScript picks the phonemizer and maps the phonemes to ids. scriptconv and the phonemizer packages of the voice read the text in [Pyodide](https://pyodide.org) |
 
 The same `.onnx` file of an espeak voice runs in phoonnx.js, in Python phoonnx, in Piper and in Home Assistant.
 

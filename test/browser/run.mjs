@@ -1,4 +1,4 @@
-// Browser test: phoonnx.js in headless Chromium against Python phoonnx.
+// Browser test: phoonnx.js in headless Chromium against the ids of Python phoonnx.
 //
 //   node test/browser/run.mjs [--audio dir] [--texts tsv]
 //        [cases.json] [reference.json] [out.json] [name ...]
@@ -73,8 +73,10 @@ async function saveAudio(voiceId, res) {
   delete res.wav;
 }
 
+// The reference records Python phoonnx and packages that the browser does not install. A pin for
+// a package that is not installed changes nothing, and the version check skips it.
 const pinsOf = (voiceId) =>
-  Object.fromEntries(Object.entries(reference[voiceId]?.versions ?? {}).filter(([, v]) => v));
+  Object.fromEntries(Object.entries(reference[voiceId]?.versions ?? {}).filter(([name, v]) => v && name !== "phoonnx"));
 
 async function withPage(fn, setup) {
   const context = await browser.newContext();
@@ -153,7 +155,7 @@ for (const testCase of cases) {
       wavHeader: new TextDecoder().decode(new Uint8Array(await wav.slice(0, 4).arrayBuffer())),
       provider: voice.provider,
       ms: { ready: tReady - t0, textToIds: tIds - tReady, synthesize: tAudio - tIds, stages },
-      versions: Object.fromEntries(Object.keys(pins).map((n) => [n, versions[n]])),
+      versions: Object.fromEntries(Object.keys(pins).filter((n) => n in versions).map((n) => [n, versions[n]])),
       wav: audio ? await window.wavBase64(wav) : undefined,
     };
   }, { testCase, text, pins, dist, wasmPaths, audio: Boolean(audioDir) }));
@@ -164,11 +166,11 @@ for (const testCase of cases) {
   res.text = text;
   if (!res.error && text !== testCase.text) {
     res.idsEqual = "not compared";
-    res.versionsMatch = Object.entries(pins).every(([k, v]) => res.versions[k] === v);
+    res.versionsMatch = Object.entries(res.versions).every(([k, v]) => pins[k] === v);
   } else if (!res.error) {
     res.idsEqual = JSON.stringify(res.ids) === JSON.stringify(ref.ids);
     res.referenceVersions = ref.versions;
-    res.versionsMatch = Object.entries(pins).every(([k, v]) => res.versions[k] === v);
+    res.versionsMatch = Object.entries(res.versions).every(([k, v]) => pins[k] === v);
   }
   results[testCase.voice_id] = { type: testCase.type, ...res };
   const brief = res.error ? `ERROR ${res.error.split("\n")[0]}` :
@@ -206,19 +208,16 @@ if (runs("reject", true)) {
   await writeFile(outPath, JSON.stringify(results, null, 1));
 }
 
-// Loading the same voice three times keeps one copy of each file in the Pyodide FS.
+// Loading the same voice three times keeps one copy of its Vosk dictionary, the one file in the Pyodide FS.
 if (runs("leak", true)) {
-  const voiceId = "coqui/bg-cv-vits";
+  const voiceId = "vosk/irina";
   const res = await withPage((page) => page.evaluate(async ({ dist, wasmPaths, voiceId, pins }) => {
     const pyodide = await import(`${dist}/pyodide.js`);
     const entry = (await pyodide.fetchVoiceIndex()).get(voiceId);
     for (let i = 0; i < 3; i++) await pyodide.loadIndexVoice(entry, { webgpu: false, wasmPaths, pins });
     const fs = (await pyodide.loadPyodideFrontend()).pyodide.FS;
     const files = fs.readdir("/phoonnx-js/files").filter((n) => n !== "." && n !== "..");
-    const urls = new Set(Object.entries(entry)
-      .filter(([f, u]) => f.endsWith("_url") && f !== "model_url" && typeof u === "string")
-      .map(([, u]) => u));
-    return { files, urls: urls.size };
+    return { files, urls: entry.dictionary_url ? 1 : 0 };
   }, { dist, wasmPaths, voiceId, pins: pinsOf(voiceId) }));
   results.leak = res;
   check("leak", !res.error && res.files.length === res.urls,
