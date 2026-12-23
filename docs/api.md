@@ -99,7 +99,11 @@ Python phoonnx expands numbers, dates and abbreviations into words before this s
 
 `keepsPunctuation` reads a voice config as Python phoonnx reads it, and returns whether the voice keeps clause punctuation. `loadVoice` stores the result in `LoadedVoice.keepPunctuation`.
 
-`flattenIdMap` turns a `phoneme_id_map` into a map from symbol to one id. A Piper config holds `{ "a": [14] }` and a phoonnx config holds `{ "a": 14 }`. Both give `{ a: 14 }`.
+`flattenIdMap` turns a `phoneme_id_map` into an `IdMap`. A Piper config holds `{ "a": [14] }` and a phoonnx config holds `{ "a": 14 }`. Both give `{ a: 14 }`. A list of more than one id stays a list, for example `{ "ç": [16, 140] }`.
+
+### trainedByPiper(config) and voiceIdMap(config)
+
+`trainedByPiper` returns whether Piper trained the voice, as Python phoonnx reads the config. `voiceIdMap` returns the `IdMap` of a voice, and `loadVoice` stores it in `LoadedVoice.idMap`. For a voice that Piper trained, a precomposed symbol takes the ids of its NFD parts that the map holds.
 
 ### Lower-level functions
 
@@ -113,19 +117,22 @@ Python phoonnx expands numbers, dates and abbreviations into words before this s
 
 ### Types
 
-`phoonnx` also exports the types `VoiceEntry`, `VoiceConfig`, `LoadedVoice`, `LoadVoiceOptions`, `SynthesizeOptions`, `SynthesisResult`, `PhonemeAlignment`, `Tokenizer`, `IndexVoiceEntry`, `TokenizeOptions`, `SuperResolutionOptions` and `SuperResolutionEngine`, and the class `SuperResolution`.
+`phoonnx` also exports the types `VoiceEntry`, `VoiceConfig`, `LoadedVoice`, `LoadVoiceOptions`, `SynthesizeOptions`, `SynthesisResult`, `PhonemeAlignment`, `Tokenizer`, `TokenizerOptions`, `TokenizerResult`, `TokenizedText`, `IdMap`, `IndexVoiceEntry`, `TokenizeOptions`, `SuperResolutionOptions` and `SuperResolutionEngine`, and the class `SuperResolution`.
 
 ```ts
+type IdMap = Record<string, number | number[]>;
+
 type Tokenizer = (
   text: string,
-  idMap: Record<string, number>,
-) => number[] | number[][] | Promise<number[] | number[][]>;
+  idMap: IdMap,
+  options?: TokenizerOptions,
+) => TokenizerResult | Promise<TokenizerResult>;
 
 interface LoadedVoice {
   entry: VoiceEntry;
   session: ort.InferenceSession;
   config: VoiceConfig;
-  idMap: Record<string, number>;   // the flattened phoneme_id_map
+  idMap: IdMap;                    // the phoneme_id_map as voiceIdMap reads it
   sampleRate: number;
   provider: string;                // "webgpu" or "wasm"
   keepPunctuation?: boolean;
@@ -169,7 +176,7 @@ interface VoiceEntry {
 `makeEspeakTokenizer(espeakFactory, wasmUrl)` binds the espeak-ng WebAssembly module and returns a function:
 
 ```ts
-(text: string, idMap: Record<string, number>, espeakVoice?: string, options?: TokenizeOptions)
+(text: string, idMap: IdMap, espeakVoice?: string, options?: TokenizeOptions)
   => Promise<number[][]>
 ```
 
