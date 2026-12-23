@@ -4,8 +4,9 @@
 covers: how to install phoonnx.js and speak a first sentence in a web page
 source: package.json, src/voice.ts:loadVoice, src/voice.ts:synthesizeWav, src/voices.ts:getVoice
 generated: no
-verify: none, checked by reading src/voice.ts:synthesizeWav and src/voices.ts:getVoice
+verify: npm run build >/dev/null && (ls $(grep -o '"\./node_modules/[^"]*"' docs/getting-started.md | tr -d '"' | sed 's#node_modules/phoonnx/##') >/dev/null || false) && diff <(node --input-type=module -e "const b={}; globalThis.document={getElementById: () => b}; globalThis.Audio=class { play() {} }; const w=new URL('./node_modules/onnxruntime-web/dist/', import.meta.url).href; $(awk '/^   <script type="module">/{f=1;next} /^   <\/script>/{f=0} f' docs/getting-started.md | sed 's/onProgress:/wasmPaths: w, webgpu: false, onProgress:/'); await b.onclick();" 2>&1 | grep -v '^downloading') <(awk '/^   ```text/{f=1;next} /^   ```/{f=0} f' docs/getting-started.md | sed 's/^   //' | grep -v '^No available adapters')
 see: docs/browser.md, docs/node.md
+note: the command runs the script of the page in Node, with stubs for the button and the audio player. It downloads the voice model
 -->
 
 This page takes you from an empty folder to a web page that speaks a sentence. You need Node with npm, a browser, and Python 3 for a local web server.
